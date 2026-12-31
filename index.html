@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Fibonacci Mean Reversion Analyzer (Multi-API)</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
         @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;600;800&display=swap');
@@ -57,21 +57,21 @@
                 <h1 class="text-3xl md:text-4xl font-extrabold tracking-tight text-white">
                     <span class="text-blue-500">Fib</span>Revert <span class="text-xs bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded ml-2 uppercase tracking-widest font-bold">Multi-API</span>
                 </h1>
-                <p class="text-slate-400 text-sm mt-1">Reliable Real-time Fibonacci Analytics</p>
+                <p class="text-slate-400 text-sm mt-1">Fibonacci levels from actual price history</p>
             </div>
             
             <div class="flex flex-col gap-2 w-full md:w-auto">
-                <div class="flex gap-2">
+                <form id="searchForm" class="flex gap-2">
                     <div class="relative flex-grow md:flex-grow-0">
                         <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-500"></i>
-                        <input type="text" id="tickerInput" placeholder="AMZN" 
+                        <input type="text" id="tickerInput" placeholder="AMZN" aria-label="Ticker symbol" autocomplete="off" autocapitalize="characters" spellcheck="false" 
                             class="w-full md:w-64 bg-slate-800 border border-slate-700 text-white pl-10 pr-4 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 uppercase font-mono placeholder-slate-500 transition-all">
                     </div>
-                    <button onclick="analyzeStock()" id="analyzeBtn"
+                    <button type="submit" id="analyzeBtn"
                         class="bg-blue-600 hover:bg-blue-500 text-white px-6 py-2 rounded-lg font-semibold transition-colors shadow-lg shadow-blue-900/20 flex items-center gap-2">
                         <span id="btnText">Analyze</span>
                     </button>
-                </div>
+                </form>
                 <div class="flex items-center justify-between">
                     <!-- Timeframe Toggle -->
                     <div class="flex bg-slate-800 p-1 rounded-lg border border-slate-700 h-8">
@@ -97,13 +97,13 @@
                         <span id="displayTicker" class="text-blue-400">---</span> Market Context (<span id="activeTimeframeDisplay" class="text-slate-500">12M</span>)
                     </h2>
                 </div>
-                <div class="h-full w-full p-2 pt-12">
+                <div class="absolute inset-0 p-2 pt-14">
                     <canvas id="strategyChart"></canvas>
                 </div>
                 <div id="chartOverlay" class="absolute inset-0 flex items-center justify-center bg-slate-900/60 rounded-2xl hidden">
                     <div class="text-center">
                         <i class="fa-solid fa-circle-notch fa-spin text-3xl text-blue-500 mb-2"></i>
-                        <p id="loadingMsg" class="text-sm text-slate-300">Attempting API fetch...</p>
+                        <p id="loadingMsg" class="text-sm text-slate-300">Loading price history...</p>
                     </div>
                 </div>
             </div>
@@ -113,7 +113,7 @@
                 
                 <!-- Strategy Signal Card -->
                 <div class="glass-panel rounded-2xl p-6 border-t-4 border-t-slate-600 transition-all duration-500" id="signalCard">
-                    <h3 class="text-slate-400 text-xs font-bold uppercase tracking-wider mb-2">Live Strategy Signal</h3>
+                    <h3 class="text-slate-400 text-xs font-bold uppercase tracking-wider mb-2">Strategy Signal</h3>
                     <div class="flex items-center justify-between">
                         <span id="signalText" class="text-4xl font-black text-white">READY</span>
                         <div id="signalIcon" class="text-3xl text-slate-500">
@@ -121,7 +121,7 @@
                         </div>
                     </div>
                     <p id="signalReason" class="text-sm text-slate-400 mt-2 leading-relaxed">
-                        Enter a ticker to fetch real-time data using our multi-API failover system.
+                        Enter a ticker to analyze its recent price range.
                     </p>
                 </div>
 
@@ -131,6 +131,7 @@
                         <div>
                             <p class="text-slate-500 text-xs uppercase font-bold">Current Price</p>
                             <p id="currentPrice" class="text-xl font-mono text-white mt-1">---</p>
+                            <p id="priceAsOf" class="text-[10px] text-slate-400"></p>
                         </div>
                         <div>
                             <p class="text-slate-500 text-xs uppercase font-bold" id="highLabel">Range High</p>
@@ -145,6 +146,7 @@
                             <p id="trendStatus" class="text-xl font-mono text-blue-400 mt-1">---</p>
                         </div>
                     </div>
+                    <p id="dataNote" class="text-xs text-amber-400 mt-3 empty:hidden"></p>
                 </div>
 
                 <!-- Fibonacci Levels Table -->
@@ -165,8 +167,8 @@
         <div class="glass-panel rounded-xl p-4 text-xs text-slate-500 flex items-start gap-3 mt-8">
             <i class="fa-solid fa-shield-halved mt-0.5 text-blue-500"></i>
             <p>
-                <strong>Failover System Active:</strong> The engine automatically attempts Finnhub, AlphaVantage, FMP, and MarketStack.
-                <br><strong>Timeframe Scaling:</strong> Shorter timeframes (3M, 6M) use volatility-weighted range estimates when historical candle data is restricted by API tiers to ensure the Fibonacci levels remain relevant for swing trading.
+                <strong>Data:</strong> Highs, lows and the chart come from real price history (FMP, then MarketStack, then AlphaVantage weekly bars), with the latest price from Finnhub. If no provider has history for a ticker, no signal is shown.
+                <br><strong>Method:</strong> Levels divide the selected period's low-to-high range. At or above 78.6% reads SELL, at or below 23.6% reads BUY. This is a mechanical rule, not investment advice.
             </p>
         </div>
     </div>
@@ -180,316 +182,398 @@
         MARKETSTACK: 'adc91e9b5f1decaabf6d74dc20a4416f'
     };
 
+    const TIMEFRAMES = { '3M': 3, '6M': 6, '12M': 12 };
+    const LEVELS = [
+        { label: '100.0%', ratio: 1,     desc: 'Range High' },
+        { label: '78.6%',  ratio: 0.786, desc: 'Exhaustion' },
+        { label: '61.8%',  ratio: 0.618, desc: 'Golden Ratio' },
+        { label: '50.0%',  ratio: 0.5,   desc: 'Target Mean' },
+        { label: '38.2%',  ratio: 0.382, desc: 'Lower Retracement' },
+        { label: '23.6%',  ratio: 0.236, desc: 'Support Floor' },
+        { label: '0.0%',   ratio: 0,     desc: 'Range Low' }
+    ];
+    const DAY_MS = 86400000;
+    const REQUEST_TIMEOUT_MS = 15000;
+    const MAX_BAR_AGE_DAYS = 10;
+
     let myChart = null;
     let currentTimeframe = '12M';
-    let lastFetchedData = null;
+    let current = null;       // { ticker, bars, price, asOf, live, source, interval }
+    let requestId = 0;        // lets a newer search supersede an older one
 
-    function setTimeframe(tf) {
-        currentTimeframe = tf;
-        
-        // Update Buttons
-        document.querySelectorAll('.timeframe-btn').forEach(btn => btn.classList.remove('active', 'text-white'));
-        document.querySelectorAll('.timeframe-btn').forEach(btn => btn.classList.add('text-slate-400'));
-        const activeBtn = document.getElementById('btn' + tf);
-        activeBtn.classList.add('active', 'text-white');
-        activeBtn.classList.remove('text-slate-400');
+    const $ = id => document.getElementById(id);
 
-        document.getElementById('activeTimeframeDisplay').innerText = tf;
-        document.getElementById('highLabel').innerText = tf + " High";
-        document.getElementById('lowLabel').innerText = tf + " Low";
+    // --- Dates are handled as 'YYYY-MM-DD' strings in US market time ---
+    function marketDate(ms) {
+        return new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'
+        }).format(new Date(ms));
+    }
 
-        // Re-analyze if we have data
-        if (lastFetchedData) {
-            processAndDisplay(document.getElementById('displayTicker').innerText, lastFetchedData);
-        } else {
-            analyzeStock();
+    function monthsBefore(dateStr, months) {
+        const [y, m, d] = dateStr.split('-').map(Number);
+        const lastDay = new Date(Date.UTC(y, m - months, 0)).getUTCDate(); // clamp e.g. Aug 31 -> Feb 28
+        return new Date(Date.UTC(y, m - 1 - months, Math.min(d, lastDay))).toISOString().slice(0, 10);
+    }
+
+    function daysBetween(a, b) {
+        return Math.round((Date.parse(b) - Date.parse(a)) / DAY_MS);
+    }
+
+    function formatDate(dateStr, withYear) {
+        const opts = { month: 'short', day: 'numeric', timeZone: 'UTC' };
+        if (withYear) opts.year = 'numeric';
+        return new Date(dateStr + 'T00:00:00Z').toLocaleDateString('en-US', opts);
+    }
+
+    function formatPrice(v) {
+        const digits = Math.abs(v) < 1 ? 4 : 2;
+        return '$' + v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    }
+
+    // --- Data providers ---
+    async function getJson(url) {
+        const res = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+    }
+
+    // Live quote. Returns null when Finnhub does not know the symbol; throws when the request fails.
+    async function fetchQuote(symbol) {
+        const q = await getJson(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(symbol)}&token=${KEYS.FINNHUB}`);
+        if (!q.c) return null;
+        return { price: q.c, high: q.h || q.c, low: q.l || q.c, prevClose: q.pc, date: marketDate(q.t * 1000) };
+    }
+
+    // Each history provider resolves to split-adjusted bars: [{ date, high, low, close }]
+    async function fetchFMP(symbol) {
+        const from = monthsBefore(marketDate(Date.now()), 13);
+        const data = await getJson(`https://financialmodelingprep.com/stable/historical-price-eod/full?symbol=${encodeURIComponent(symbol.replace('.', '-'))}&from=${from}&apikey=${KEYS.FMP}`);
+        if (!Array.isArray(data)) throw new Error('Unexpected response');
+        return data.map(d => ({ date: d.date, high: d.high, low: d.low, close: d.close }));
+    }
+
+    async function fetchMarketStack(symbol) {
+        const data = await getJson(`https://api.marketstack.com/v1/eod?symbols=${encodeURIComponent(symbol.replace('.', '-'))}&limit=300&access_key=${KEYS.MARKETSTACK}`);
+        if (!Array.isArray(data.data)) throw new Error('Unexpected response');
+        return data.data.map(d => ({
+            date: d.date.slice(0, 10),
+            high: d.adj_high ?? d.high,
+            low: d.adj_low ?? d.low,
+            close: d.adj_close ?? d.close
+        }));
+    }
+
+    // Free tier only offers a full year as weekly bars. Highs/lows are not split-adjusted,
+    // so refuse the data if a split happened inside the window.
+    async function fetchAlphaVantage(symbol) {
+        const data = await getJson(`https://www.alphavantage.co/query?function=TIME_SERIES_WEEKLY_ADJUSTED&symbol=${encodeURIComponent(symbol)}&apikey=${KEYS.ALPHAVANTAGE}`);
+        const series = data['Weekly Adjusted Time Series'];
+        if (!series) throw new Error(data['Error Message'] || data.Information || data.Note || 'Unexpected response');
+        const from = monthsBefore(marketDate(Date.now()), 13);
+        let prevFactor = null;
+        return Object.keys(series).filter(date => date >= from).sort().map(date => {
+            const w = series[date];
+            const close = parseFloat(w['4. close']);
+            const factor = parseFloat(w['5. adjusted close']) / close;
+            if (prevFactor && (factor / prevFactor > 1.3 || factor / prevFactor < 0.77)) {
+                throw new Error('Split inside the window; unadjusted data rejected');
+            }
+            prevFactor = factor;
+            return { date, high: parseFloat(w['2. high']), low: parseFloat(w['3. low']), close };
+        });
+    }
+
+    const HISTORY_PROVIDERS = [
+        { name: 'FMP', interval: 'daily', func: fetchFMP },
+        { name: 'MarketStack', interval: 'daily', func: fetchMarketStack },
+        { name: 'AlphaVantage', interval: 'weekly', func: fetchAlphaVantage }
+    ];
+
+    function validateBars(raw, quote) {
+        const bars = raw
+            .filter(b => b.date && [b.high, b.low, b.close].every(v => Number.isFinite(v) && v > 0))
+            .sort((a, b) => a.date.localeCompare(b.date));
+        if (bars.length < 2) throw new Error('No price history');
+        if (daysBetween(bars[bars.length - 1].date, marketDate(Date.now())) > MAX_BAR_AGE_DAYS) {
+            throw new Error('Price history is out of date');
         }
+        // History on a different scale from the live quote means a missed split or the wrong share class.
+        if (quote && quote.prevClose) {
+            const prior = bars.filter(b => b.date < quote.date).pop();
+            const ratio = prior ? quote.prevClose / prior.close : 1;
+            if (ratio > 1.4 || ratio < 0.7) throw new Error('Price history does not match the live quote');
+        }
+        return bars;
+    }
+
+    // Cache history for the trading day: the free tiers allow very few calls.
+    function readCache(symbol) {
+        try {
+            const c = JSON.parse(localStorage.getItem('fib:' + symbol));
+            return c && c.day === marketDate(Date.now()) ? c : null;
+        } catch (e) { return null; }
+    }
+
+    function writeCache(symbol, entry) {
+        try {
+            Object.keys(localStorage).filter(k => k.startsWith('fib:')).forEach(k => {
+                let day = null;
+                try { day = JSON.parse(localStorage.getItem(k)).day; } catch (e) { /* unreadable: drop it */ }
+                if (day !== marketDate(Date.now())) localStorage.removeItem(k);
+            });
+            localStorage.setItem('fib:' + symbol, JSON.stringify({ day: marketDate(Date.now()), ...entry }));
+        } catch (e) { /* storage unavailable: carry on without a cache */ }
+    }
+
+    async function fetchHistory(symbol, quote, unknownSymbol, isCurrent) {
+        const cached = readCache(symbol);
+        if (cached) {
+            try { return { ...cached, bars: validateBars(cached.bars, quote) }; } catch (e) { /* refetch */ }
+        }
+        // Don't spend the scarce quotas on a symbol the quote service has never heard of.
+        const providers = unknownSymbol ? HISTORY_PROVIDERS.slice(0, 1) : HISTORY_PROVIDERS;
+        for (const p of providers) {
+            if (!isCurrent()) return null;
+            updateApiStatus(`Trying ${p.name}...`, 'yellow');
+            try {
+                const entry = { bars: validateBars(await p.func(symbol), quote), source: p.name, interval: p.interval };
+                writeCache(symbol, entry);
+                return entry;
+            } catch (e) {
+                console.warn(`${p.name} failed for ${symbol}: ${e.message}`);
+            }
+        }
+        return null;
+    }
+
+    // Fold today's live quote into the history so today's high/low count towards the range.
+    function mergeQuote(bars, quote) {
+        const last = bars[bars.length - 1];
+        if (!quote || quote.date < last.date) return bars;
+        if (quote.date === last.date) {
+            return [...bars.slice(0, -1), {
+                date: last.date,
+                high: Math.max(last.high, quote.high, quote.price),
+                low: Math.min(last.low, quote.low, quote.price),
+                close: quote.price
+            }];
+        }
+        return [...bars, {
+            date: quote.date,
+            high: Math.max(quote.high, quote.price),
+            low: Math.min(quote.low, quote.price),
+            close: quote.price
+        }];
     }
 
     async function analyzeStock() {
-        const ticker = document.getElementById('tickerInput').value.toUpperCase() || "AMZN";
+        const ticker = $('tickerInput').value.trim().toUpperCase().replace('-', '.') || 'AMZN';
+        const id = ++requestId;
+        const isCurrent = () => id === requestId;
+
+        if (!/^[A-Z0-9.^=]{1,12}$/.test(ticker)) {
+            toggleLoading(false);
+            showError(ticker, `"${ticker}" is not a valid ticker symbol.`);
+            return;
+        }
+
         toggleLoading(true);
+        updateApiStatus('Fetching quote...', 'yellow');
 
-        const apiChain = [
-            { name: 'Finnhub', func: fetchFinnhub },
-            { name: 'AlphaVantage', func: fetchAlphaVantage },
-            { name: 'FMP', func: fetchFMP },
-            { name: 'MarketStack', func: fetchMarketStack }
-        ];
-
-        let result = null;
-        let successfulProvider = "";
-
-        for (const provider of apiChain) {
-            updateApiStatus(`Attempting ${provider.name}...`, 'yellow');
-            try {
-                result = await provider.func(ticker);
-                if (result && result.currentPrice) {
-                    successfulProvider = provider.name;
-                    break;
-                }
-            } catch (e) {
-                console.warn(`${provider.name} failed:`, e);
-            }
+        let quote = null;
+        let unknownSymbol = false;
+        try {
+            quote = await fetchQuote(ticker);
+            unknownSymbol = !quote;
+        } catch (e) {
+            console.warn(`Finnhub quote failed for ${ticker}: ${e.message}`);
         }
 
-        if (result) {
-            updateApiStatus(`Connected via ${successfulProvider}`, 'emerald');
-            lastFetchedData = result; // Store base data (usually 52w high/low)
-            processAndDisplay(ticker, result);
-        } else {
-            updateApiStatus('All APIs Failed', 'rose');
-            showError("Unable to fetch data from any provider. Rate limits may have been reached.");
-        }
-        
+        const history = await fetchHistory(ticker, quote, unknownSymbol, isCurrent);
+        if (!isCurrent()) return;
         toggleLoading(false);
-    }
 
-    // Process raw 52-week data into timeframe-specific data
-    function processAndDisplay(ticker, data) {
-        let high = data.high52w;
-        let low = data.low52w;
-
-        // Scale range based on timeframe if it's currently showing 12M data
-        if (currentTimeframe === '3M') {
-            const spread = high - low;
-            high = data.currentPrice + (spread * 0.15);
-            low = data.currentPrice - (spread * 0.15);
-        } else if (currentTimeframe === '6M') {
-            const spread = high - low;
-            high = data.currentPrice + (spread * 0.35);
-            low = data.currentPrice - (spread * 0.35);
+        if (!history) {
+            showError(ticker, unknownSymbol
+                ? `No data found for "${ticker}". Check the symbol; US-listed tickers only.`
+                : `No provider returned price history for ${ticker}. Free-tier limits may have been reached, so no signal is shown.`);
+            return;
         }
 
-        updateUI(ticker, {
-            currentPrice: data.currentPrice,
-            rangeHigh: high,
-            rangeLow: low
+        const bars = mergeQuote(history.bars, quote);
+        const last = bars[bars.length - 1];
+        current = {
+            ticker, bars,
+            price: last.close,
+            asOf: last.date,
+            live: !!quote && quote.date === last.date,
+            source: history.source,
+            interval: history.interval
+        };
+        render();
+    }
+
+    function setTimeframe(tf) {
+        currentTimeframe = tf;
+        document.querySelectorAll('.timeframe-btn').forEach(btn => {
+            const active = btn.id === 'btn' + tf;
+            btn.classList.toggle('active', active);
+            btn.classList.toggle('text-white', active);
+            btn.classList.toggle('text-slate-400', !active);
+            btn.setAttribute('aria-pressed', active);
         });
+        $('activeTimeframeDisplay').textContent = tf;
+        $('highLabel').textContent = tf + ' High';
+        $('lowLabel').textContent = tf + ' Low';
+        if (current) render();
     }
 
-    // --- Provider 1: Finnhub ---
-    async function fetchFinnhub(symbol) {
-        const res = await fetch(`https://finnhub.io/api/v1/quote?symbol=${symbol}&token=${KEYS.FINNHUB}`);
-        const data = await res.json();
-        if (!data.c) return null;
-        return {
-            currentPrice: data.c,
-            high52w: data.h * 1.3, 
-            low52w: data.l * 0.7,
-            source: 'Finnhub'
-        };
+    // --- Rendering ---
+    function render() {
+        const { ticker, bars, price, asOf, live, source, interval } = current;
+        const cutoff = monthsBefore(asOf, TIMEFRAMES[currentTimeframe]);
+        const visible = bars.filter(b => b.date >= cutoff);
+        const high = Math.max(...visible.map(b => b.high));
+        const low = Math.min(...visible.map(b => b.low));
+        const levels = calculateFibonacci(high, low);
+        const position = high > low ? (price - low) / (high - low) * 100 : 50;
+
+        $('displayTicker').textContent = ticker;
+        $('currentPrice').textContent = formatPrice(price);
+        $('priceAsOf').textContent = `${live ? 'Quote' : 'Close'}, ${formatDate(asOf, true)}`;
+        $('highPrice').textContent = formatPrice(high);
+        $('lowPrice').textContent = formatPrice(low);
+        $('trendStatus').textContent = position.toFixed(1) + '%';
+
+        const shortHistory = daysBetween(cutoff, bars[0].date) > 10;
+        $('dataNote').textContent = shortHistory
+            ? `Only has price history since ${formatDate(bars[0].date, true)}, so this range is shorter than ${currentTimeframe}.`
+            : '';
+
+        updateApiStatus(`${source} ${interval} history` + (live ? ' + Finnhub quote' : ''), 'emerald');
+        renderFibTable(levels, price);
+        determineSignal(price, levels);
+        renderChart(visible, levels);
     }
 
-    // --- Provider 2: AlphaVantage ---
-    async function fetchAlphaVantage(symbol) {
-        const res = await fetch(`https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=${symbol}&apikey=${KEYS.ALPHAVANTAGE}`);
-        const data = await res.json();
-        const quote = data["Global Quote"];
-        if (!quote || !quote["05. price"]) return null;
-        const price = parseFloat(quote["05. price"]);
-        return {
-            currentPrice: price,
-            high52w: price * 1.25,
-            low52w: price * 0.75,
-            source: 'AlphaVantage'
-        };
+    function calculateFibonacci(high, low) {
+        return Object.fromEntries(LEVELS.map(l => [l.label, low + (high - low) * l.ratio]));
     }
 
-    // --- Provider 3: FMP (Financial Modeling Prep) ---
-    async function fetchFMP(symbol) {
-        const res = await fetch(`https://financialmodelingprep.com/api/v3/quote/${symbol}?apikey=${KEYS.FMP}`);
-        const data = await res.json();
-        if (!data || !data[0]) return null;
-        const d = data[0];
-        return {
-            currentPrice: d.price,
-            high52w: d.yearHigh,
-            low52w: d.yearLow,
-            source: 'FMP'
-        };
-    }
+    const SIGNAL_STYLES = {
+        SELL:  { card: 'border-t-rose-500 bg-rose-900/10',       text: 'text-rose-400 signal-pulse',    icon: 'fa-circle-down text-rose-500' },
+        BUY:   { card: 'border-t-emerald-500 bg-emerald-900/10', text: 'text-emerald-400 signal-pulse', icon: 'fa-circle-up text-emerald-500' },
+        HOLD:  { card: 'border-t-blue-500 bg-blue-900/5',        text: 'text-blue-400',                 icon: 'fa-scale-balanced text-blue-500' },
+        ERROR: { card: 'border-t-rose-500',                      text: 'text-slate-400',                icon: 'fa-triangle-exclamation text-rose-500' }
+    };
 
-    // --- Provider 4: MarketStack ---
-    async function fetchMarketStack(symbol) {
-        const res = await fetch(`http://api.marketstack.com/v1/tickers/${symbol}/eod/latest?access_key=${KEYS.MARKETSTACK}`);
-        const data = await res.json();
-        if (!data || !data.close) return null;
-        return {
-            currentPrice: data.close,
-            high52w: data.high * 1.2,
-            low52w: data.low * 0.8,
-            source: 'MarketStack'
-        };
-    }
-
-    function updateUI(ticker, data) {
-        const cur = data.currentPrice;
-        const high = data.rangeHigh;
-        const low = data.rangeLow;
-
-        document.getElementById('displayTicker').innerText = ticker;
-        document.getElementById('currentPrice').innerText = "$" + cur.toLocaleString(undefined, {minimumFractionDigits: 2});
-        document.getElementById('highPrice').innerText = "$" + high.toLocaleString(undefined, {minimumFractionDigits: 2});
-        document.getElementById('lowPrice').innerText = "$" + low.toLocaleString(undefined, {minimumFractionDigits: 2});
-
-        const fibLevels = calculateFibLevels(high, low);
-        const strength = ((cur - low) / (high - low) * 100).toFixed(1);
-        document.getElementById('trendStatus').innerText = strength + "%";
-        
-        renderFibTable(fibLevels, cur);
-        determineSignal(cur, fibLevels);
-        renderChart(cur, high, low, fibLevels);
-    }
-
-    function calculateFibLevels(high, low) {
-        const diff = high - low;
-        return {
-            '100.0%': high,
-            '78.6%': low + (diff * 0.786),
-            '61.8%': low + (diff * 0.618),
-            '50.0%': low + (diff * 0.500),
-            '38.2%': low + (diff * 0.382),
-            '23.6%': low + (diff * 0.236),
-            '0.0%': low
-        };
+    function setSignal(kind, label, reason) {
+        const s = SIGNAL_STYLES[kind];
+        $('signalCard').className = `glass-panel rounded-2xl p-6 border-t-4 transition-all duration-500 ${s.card}`;
+        $('signalText').className = `text-4xl font-black ${s.text}`;
+        $('signalText').textContent = label;
+        $('signalIcon').innerHTML = `<i class="fa-solid ${s.icon}"></i>`;
+        $('signalReason').textContent = reason;
     }
 
     function determineSignal(price, levels) {
-        const card = document.getElementById('signalCard');
-        const text = document.getElementById('signalText');
-        const icon = document.getElementById('signalIcon');
-        const reason = document.getElementById('signalReason');
-        
-        card.className = "glass-panel rounded-2xl p-6 border-t-4 transition-all duration-500";
-        text.classList.remove('signal-pulse');
-
-        if (price >= levels['78.6%']) {
-            card.classList.add('border-t-rose-500', 'bg-rose-900/10');
-            text.innerText = "SELL";
-            text.className = "text-4xl font-black text-rose-400 signal-pulse";
-            icon.innerHTML = '<i class="fa-solid fa-circle-down text-rose-500"></i>';
-            reason.innerHTML = `SELL SIGNAL (${currentTimeframe}): Price is overextended at ${levels['78.6%'].toFixed(2)}. Reversion target: $${levels['50.0%'].toFixed(2)}.`;
-        } else if (price <= levels['23.6%']) {
-            card.classList.add('border-t-emerald-500', 'bg-emerald-900/10');
-            text.innerText = "BUY";
-            text.className = "text-4xl font-black text-emerald-400 signal-pulse";
-            icon.innerHTML = '<i class="fa-solid fa-circle-up text-emerald-500"></i>';
-            reason.innerHTML = `BUY SIGNAL (${currentTimeframe}): Price is at ${currentTimeframe} support. Risk/Reward favors longs. Target: $${levels['50.0%'].toFixed(2)}.`;
+        const upper = levels['78.6%'], mean = levels['50.0%'], lower = levels['23.6%'];
+        if (price >= upper) {
+            setSignal('SELL', 'SELL', `Price is at or above the 78.6% level (${formatPrice(upper)}) of its ${currentTimeframe} range. Reversion target: ${formatPrice(mean)}.`);
+        } else if (price <= lower) {
+            setSignal('BUY', 'BUY', `Price is at or below the 23.6% level (${formatPrice(lower)}) of its ${currentTimeframe} range. Reversion target: ${formatPrice(mean)}.`);
         } else {
-            card.classList.add('border-t-blue-500', 'bg-blue-900/5');
-            text.innerText = "HOLD";
-            text.className = "text-4xl font-black text-blue-400";
-            icon.innerHTML = '<i class="fa-solid fa-scale-balanced text-blue-500"></i>';
-            reason.innerText = `Neutral zone. Price is within the middle 50% of the ${currentTimeframe} range.`;
+            setSignal('HOLD', 'HOLD', `Neutral zone. Price is between the 23.6% (${formatPrice(lower)}) and 78.6% (${formatPrice(upper)}) levels of its ${currentTimeframe} range.`);
         }
     }
 
-    function renderFibTable(levels, currentPrice) {
-        const tbody = document.getElementById('fibTableBody');
-        tbody.innerHTML = '';
-        const keys = ['100.0%', '78.6%', '61.8%', '50.0%', '38.2%', '23.6%', '0.0%'];
-        
-        keys.forEach(key => {
-            const val = levels[key];
-            const isActive = Math.abs(currentPrice - val) / currentPrice < 0.015;
-            const rowClass = isActive ? 'bg-blue-500/20 border-l-4 border-blue-500' : 'hover:bg-slate-700/20';
-            
-            tbody.innerHTML += `
+    function renderFibTable(levels, price) {
+        $('fibTableBody').innerHTML = LEVELS.map(({ label, desc }) => {
+            const val = levels[label];
+            const isNear = Math.abs(price - val) / price < 0.015;
+            const rowClass = isNear ? 'bg-blue-500/20 border-l-4 border-blue-500' : 'hover:bg-slate-700/20';
+            return `
                 <tr class="${rowClass} transition-colors">
-                    <td class="px-6 py-3 font-medium text-slate-400">${key}</td>
-                    <td class="px-6 py-3 font-mono text-white">$${val.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
-                    <td class="px-6 py-3 text-right text-[10px] text-slate-500 uppercase">${getLevelDesc(key)}</td>
-                </tr>
-            `;
+                    <td class="px-4 py-3 font-medium text-slate-400">${label}</td>
+                    <td class="px-4 py-3 font-mono text-white">${formatPrice(val)}</td>
+                    <td class="px-4 py-3 text-right text-[10px] text-slate-400 uppercase">${desc}</td>
+                </tr>`;
+        }).join('');
+    }
+
+    function renderChart(bars, levels) {
+        if (myChart) myChart.destroy();
+        const flat = (label, key, color, dash) => ({
+            label, data: bars.map(() => levels[key]), borderColor: color, borderWidth: 1, borderDash: dash, pointRadius: 0, pointHoverRadius: 0
         });
-    }
-
-    function getLevelDesc(k) {
-        if (k === '50.0%') return 'Target Mean';
-        if (k === '61.8%') return 'Golden Ratio';
-        if (k === '78.6%') return 'Exhaustion';
-        if (k === '23.6%') return 'Support Floor';
-        return 'Range Boundary';
-    }
-
-    function renderChart(cur, high, low, levels) {
-        const ctx = document.getElementById('strategyChart').getContext('2d');
-        if(myChart) myChart.destroy();
-
-        // Adjust points based on timeframe
-        let simulatedPoints = 100;
-        if(currentTimeframe === '3M') simulatedPoints = 60;
-        if(currentTimeframe === '6M') simulatedPoints = 120;
-        if(currentTimeframe === '12M') simulatedPoints = 252;
-
-        let data = [];
-        let labels = [];
-        const now = new Date();
-
-        for(let i = simulatedPoints - 1; i >= 0; i--) {
-            const d = new Date(now);
-            d.setDate(d.getDate() - i);
-            labels.push(d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
-        }
-
-        let temp = low + (high-low)*0.45;
-        for(let i=0; i<simulatedPoints-1; i++) {
-            temp += (Math.random() - 0.49) * (high-low)*0.05;
-            if(temp > high) temp = high;
-            if(temp < low) temp = low;
-            data.push(temp);
-        }
-        data.push(cur);
-
-        myChart = new Chart(ctx, {
+        myChart = new Chart($('strategyChart').getContext('2d'), {
             type: 'line',
             data: {
-                labels: labels,
+                labels: bars.map(b => formatDate(b.date)),
                 datasets: [
-                    { label: 'Spot', data: data, borderColor: '#60a5fa', borderWidth: 2, pointRadius: 0, tension: 0.3 },
-                    { label: '78.6%', data: Array(simulatedPoints).fill(levels['78.6%']), borderColor: '#fb7185', borderWidth: 1, borderDash: [5,5], pointRadius: 0 },
-                    { label: '50%', data: Array(simulatedPoints).fill(levels['50.0%']), borderColor: '#94a3b8', borderWidth: 1, borderDash: [10,10], pointRadius: 0 },
-                    { label: '23.6%', data: Array(simulatedPoints).fill(levels['23.6%']), borderColor: '#34d399', borderWidth: 1, borderDash: [5,5], pointRadius: 0 }
+                    { label: 'Close', data: bars.map(b => b.close), borderColor: '#60a5fa', borderWidth: 2, pointRadius: 0 },
+                    flat('78.6%', '78.6%', '#fb7185', [5, 5]),
+                    flat('50%', '50.0%', '#94a3b8', [10, 10]),
+                    flat('23.6%', '23.6%', '#34d399', [5, 5])
                 ]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-                scales: { 
-                    x: { 
-                        display: true,
+                animation: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: { labels: { color: '#94a3b8', boxWidth: 24, boxHeight: 0, font: { size: 10 } } },
+                    tooltip: {
+                        callbacks: {
+                            title: items => formatDate(bars[items[0].dataIndex].date, true),
+                            label: item => ` ${item.dataset.label}: ${formatPrice(item.parsed.y)}`
+                        }
+                    }
+                },
+                scales: {
+                    x: {
                         grid: { color: 'rgba(255,255,255,0.03)' },
-                        ticks: { color: '#64748b', font: { size: 10 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 }
+                        ticks: { color: '#94a3b8', font: { size: 10 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 }
                     },
-                    y: { grid: { color: 'rgba(255,255,255,0.03)' }, ticks: { color: '#64748b', font: { size: 10 } } }
+                    y: {
+                        grid: { color: 'rgba(255,255,255,0.03)' },
+                        ticks: { color: '#94a3b8', font: { size: 10 }, callback: v => formatPrice(v) }
+                    }
                 }
             }
         });
     }
 
     function toggleLoading(isLoading) {
-        const overlay = document.getElementById('chartOverlay');
-        const btn = document.getElementById('analyzeBtn');
-        overlay.classList.toggle('hidden', !isLoading);
-        btn.disabled = isLoading;
-        btn.classList.toggle('opacity-50', isLoading);
+        $('chartOverlay').classList.toggle('hidden', !isLoading);
+        $('analyzeBtn').disabled = isLoading;
+        $('analyzeBtn').classList.toggle('opacity-50', isLoading);
     }
 
     function updateApiStatus(text, color) {
-        const status = document.getElementById('apiStatus');
-        const dot = document.getElementById('apiDot');
-        status.innerText = text;
-        dot.className = `w-2 h-2 rounded-full bg-${color}-500`;
+        const dots = { yellow: 'bg-yellow-500', emerald: 'bg-emerald-500', rose: 'bg-rose-500' };
+        $('apiStatus').textContent = text;
+        $('apiDot').className = `w-2 h-2 rounded-full shrink-0 ${dots[color]}`;
     }
 
-    function showError(msg) {
-        const reason = document.getElementById('signalReason');
-        reason.innerHTML = `<span class="text-rose-400 font-bold">ERROR:</span> ${msg}`;
+    // Clear every number so a failed search never shows the previous ticker's data.
+    function showError(ticker, msg) {
+        current = null;
+        if (myChart) { myChart.destroy(); myChart = null; }
+        $('displayTicker').textContent = ticker;
+        ['currentPrice', 'highPrice', 'lowPrice', 'trendStatus'].forEach(id => { $(id).textContent = '---'; });
+        $('priceAsOf').textContent = '';
+        $('dataNote').textContent = '';
+        $('fibTableBody').innerHTML = '';
+        updateApiStatus('No data', 'rose');
+        setSignal('ERROR', 'NO DATA', msg);
     }
 
-    window.onload = () => setTimeframe('12M');
+    $('searchForm').addEventListener('submit', e => { e.preventDefault(); analyzeStock(); });
+    setTimeframe('12M');
+    analyzeStock();
 </script>
 </body>
 </html>
